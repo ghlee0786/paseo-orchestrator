@@ -234,6 +234,12 @@ class LiveTests(unittest.TestCase):
         with closing(self.connect()) as c:
             self.assertEqual(c.execute("select at from events where state='sent'").fetchone()[0],7)
 
+    def test_stale_workspace_never_sends_or_opens(self):
+        for op in ["open","send"]:
+            with self.assertRaises(ValueError):
+                handle(dict(self.req, op=op, channel="invest"), self.b)
+        self.assertEqual(self.calls, [])
+
     def test_native_snapshot_has_no_local_server_dependency(self):
         data = handle({"op": "state"}, self.b)
         self.assertTrue(data["book"]["remote_events"])

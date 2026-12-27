@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from "react";
 import {View,Pressable,ScrollView,Text,TextInput} from "react-native";
 import {dashboard,type Request} from "./shared/rpc";
 
-const title="플리 대시보드";
+const title="VideoFlow 대시보드";
 const phases=["queued","sent","received","started","submitted","accepted"];
 const names=["배정","전달","접수","착수","제출","인수"];
 const labels:Record<string,string>={running:"실행 중",closed:"닫힘",stopped:"정지",idle:"대기",offline:"연결 끊김",
@@ -15,7 +15,7 @@ type Pane={title:string;state:string;model:string;effort:string};
 type Order={id:string;role:string;state:string;title:string;steps:Record<string,number>;summary:string;
   evidence:boolean;alert:string;worker_submitted?:boolean};
 type Host={ok:boolean;at:number;panes:Record<string,Pane>};
-type Snapshot={now:number;hosts:Record<string,Host>;book:null|{orders:Order[];heartbeat:number;standby:boolean;remote_events:boolean};
+type Snapshot={channel?:string;label?:string;auxiliary?:string[];now:number;hosts:Record<string,Host>;book:null|{orders:Order[];heartbeat:number;standby:boolean;remote_events:boolean};
   deliveries:{id:string;tasks:Record<string,string>;at:number;dest:string;status:string;mode:string}[]};
 const stamp=(t:number)=>t?new Date(t*1000).toLocaleTimeString("en-GB",{hour12:false}):"–";
 const available=["running","closed","idle","stopped"];
@@ -37,6 +37,8 @@ function Screen({theme,layout,navigation}:PluginScreenProps){
   const [msg,setMsg]=useState(""),[roles,setRoles]=useState<string[]>([]);
   const [confirmation,setConfirmation]=useState(false),[pending,setPending]=useState(false),[notice,setNotice]=useState("");
   const lock=useRef(false);
+  const current=useRef("");
+  const drafts=useRef<Record<string,string>>({});
   const [tick,setTick]=useState(0);
   useEffect(()=>{
     let closed=false,timer:ReturnType<typeof setTimeout>;
@@ -45,6 +47,13 @@ function Screen({theme,layout,navigation}:PluginScreenProps){
         const fresh=JSON.parse((await rpc({op:"state"})).data);
         if(closed)return;
         if(!fresh.hosts)throw Error();
+        const channel=fresh.channel||"playlist";
+        if(current.current!==channel){
+          if(lock.current){timer=setTimeout(update,750);return}
+          current.current=channel;
+          setNum("01");setMode("chief");setRoles([]);setPin("");setConfirmation(false);
+          setMsg(drafts.current[channel]||"");setNotice("");
+        }
         setData(fresh);setErr("");
       }catch{if(!closed)setErr("상태 확인 실패 · 이전 기록 표시 중 · 재연결 대기")}
       if(!closed)timer=setTimeout(update,4800);
@@ -71,6 +80,8 @@ function Screen({theme,layout,navigation}:PluginScreenProps){
   if(!data)return <View style={{padding:22}}>{text(err||"데스크톱과 그램의 상태를 확인하고 있습니다.",c.foreground,15)}</View>;
   const stack={backgroundColor:c.surface1,borderWidth:1,borderColor:c.border,borderRadius:12,padding:13,gap:9,minWidth:0};
   const row={flexDirection:"row" as const,alignItems:"center" as const,flexWrap:"wrap" as const,gap:7};
+  const channel=data.channel||"playlist";
+  const assignments=ids.filter(n=>n!=="01"&&!data.auxiliary?.includes(n));
   const orders=data.book?.orders||[];
   const last=(n:string)=>orders.find(o=>o.role===n&&!["accepted","submitted","blocked","cancelled"].includes(o.state))||orders.find(o=>o.role===n);
   const job=pin?orders.find(o=>o.id===pin):orders[0];
@@ -80,14 +91,14 @@ function Screen({theme,layout,navigation}:PluginScreenProps){
   const ok=mode==="direct"?can(num):can("01")&&(mode!=="assign"||(watch&&roles.length>0&&roles.every(can)));
   function select(n:string){
     if(lock.current)return;
-    setNum(n);setMode("chief");setRoles(n==="01"?[]:[n]);setConfirmation(false);
+    setNum(n);setMode("chief");setRoles(assignments.includes(n)?[n]:[]);setConfirmation(false);
     setPin(last(n)?.id||"");setNotice("");
   }
   async function open(){
     if(lock.current||!navigation)return;
     lock.current=true;setPending(true);
     try{
-      const target=JSON.parse((await rpc({op:"open",role:num})).data);
+      const target=JSON.parse((await rpc({op:"open",role:num,channel})).data);
       if(!target.agentId||!target.serverId)throw Error();
       navigation.openAgent({agentId:target.agentId,serverId:target.serverId});
     }catch{setNotice("Paseo 대화 연결을 확인하세요.")}
@@ -98,7 +109,7 @@ function Screen({theme,layout,navigation}:PluginScreenProps){
     if(mode==="direct"&&!confirmation){setConfirmation(true);return}
     lock.current=true;setPending(true);setConfirmation(false);setNotice("수신자 확인 중…");
     const id=Array.from({length:32},()=>Math.floor(Math.random()*16).toString(16)).join("");
-    const request:Request={op:"send",mode,role:num,id,text:msg.trim()};
+    const request:Request={op:"send",mode,role:num,id,text:msg.trim(),channel};
     if(mode==="direct")request.confirm=num;
     if(mode==="assign")request.departments=roles;
     try{
@@ -106,7 +117,7 @@ function Screen({theme,layout,navigation}:PluginScreenProps){
       if(["queued","sent"].includes(reply.status)){
         setNotice(reply.dest+" 수신 확인 · "+(mode==="assign"?"원장 등록 추적 중":"대기열 접수"));
         if(mode==="assign")setPin(reply.tasks[roles[0]]);
-        setMsg("");setMode("chief");
+        drafts.current[channel]="";setMsg("");setMode("chief");
       }else setNotice(reply.status==="uncertain"?"전달 여부 미확인 · 다시 보내기 전 기존 대화를 확인하세요.":"전송 보류 · 연결과 패널 상태를 확인하세요.");
     }catch{setNotice("전달 여부 미확인 · 다시 보내기 전 기존 대화를 확인하세요.")}
     finally{lock.current=false;setPending(false)}
@@ -134,7 +145,7 @@ function Screen({theme,layout,navigation}:PluginScreenProps){
   };
   return <ScrollView style={{flex:1,backgroundColor:c.surface0}} contentContainerStyle={{padding:layout.compact?10:18,gap:12}} keyboardShouldPersistTaps="handled">
     <View style={{...row,justifyContent:"space-between"}}>
-      {text("VideoFlow  /  플리 대시보드",c.foreground,19,true)}
+      {text("VideoFlow  /  "+(data.label||"플리")+" 대시보드",c.foreground,19,true)}
       {text("등록 "+ids.length+"   ·   실행 "+(err?"–":running)+"   ·   "+stamp(data.now),c.foregroundMuted,13)}
     </View>
     {!!err&&text(err,c.statusWarning)}
@@ -175,11 +186,11 @@ function Screen({theme,layout,navigation}:PluginScreenProps){
           {btn("부서 배정",()=>{setMode("assign");setConfirmation(false)},mode==="assign",pending)}
           {num!=="01"&&btn(num+" 직접",()=>setMode("direct"),mode==="direct",pending)}
         </View>
-        {mode==="assign"&&<View style={row}>{ids.slice(1).map(n=><View key={n}>
+        {mode==="assign"&&<View style={row}>{assignments.map(n=><View key={n}>
           {btn(n+" "+panes[n].title,()=>setRoles(r=>r.includes(n)?r.filter(i=>i!==n):[...r,n]),roles.includes(n),pending||!can(n))}
         </View>)}</View>}
         <TextInput multiline editable={!pending&&!confirmation} accessibilityLabel="업무 내용" maxLength={3200} value={msg}
-          placeholder="보낼 내용 입력" placeholderTextColor={c.foregroundMuted} onChangeText={setMsg}
+          placeholder="보낼 내용 입력" placeholderTextColor={c.foregroundMuted} onChangeText={(s:string)=>{drafts.current[channel]=s;setMsg(s)}}
           style={{minHeight:82,maxHeight:200,borderRadius:8,borderWidth:1,borderColor:c.border,padding:10,fontSize:14,lineHeight:21,color:c.foreground,backgroundColor:c.surface0}}/>
         <View style={row}>
           {confirmation&&btn("취소",()=>setConfirmation(false))}

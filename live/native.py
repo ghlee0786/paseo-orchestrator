@@ -4,11 +4,14 @@ import json
 import sys
 
 from bridge import Bridge
-from playlist import SIDES, SIDEBY
+from playlist import SIDES, SIDEBY, CHANNEL, active_channel
 
 
 def handle(req, bridge):
     op = req["op"]
+    if op != "state" and (req.get("channel","playlist") != CHANNEL
+                          or (__name__ == "__main__" and active_channel() != CHANNEL)):
+        raise ValueError("channel changed")
     if op not in ("state", "open", "send"):
         raise ValueError("operation")
     if op == "open":
@@ -31,6 +34,8 @@ def handle(req, bridge):
     with ThreadPoolExecutor(max_workers=2) as workers:
         list(workers.map(bridge.refresh, sides))
     if op == "send":
+        if __name__ == "__main__" and active_channel() != CHANNEL:
+            raise ValueError("channel changed")
         return bridge.send(req)
     data = bridge.state()
     # Keep active work, one recent record per role and recent dashboard orders.
