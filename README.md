@@ -2,7 +2,11 @@
 
 A local workflow engine for replaceable skill modules and Paseo agents. It records assignments, receipts, review decisions and dependencies in SQLite. Each module supplies its own workflow and instructions. Python 3.12, standard library only.
 
-## Explore the dashboard
+## Live playlist dashboard
+
+Run [live/serve.py](live/serve.py) on a Windows desktop with the existing two-machine playlist runtime. It reads both registered Paseo hosts and the team ledger. Messages and assignments reach real agents. See the [setup, routing and verification guide](docs/live-playlist.ko.md). The loopback service uses only Python's standard library and the existing local Paseo and OpenSSH tools.
+
+## Explore the offline prototype
 
 Open [dashboard/index.html](dashboard/index.html) from a local checkout. Keep the adjacent scripts and stylesheets together. Select a harness, play a handoff, disconnect the simulated laptop or open a pane. [Pane inspector](dashboard/panes.html) is the companion detail view. The UI uses Korean labels.
 

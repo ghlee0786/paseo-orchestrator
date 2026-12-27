@@ -1,0 +1,91 @@
+"""Run in the local playlist folder, or via the existing trusted Gram SSH connection."""
+import json
+import os
+import re
+import sqlite3
+from contextlib import closing
+import sys
+from pathlib import Path
+
+
+def run(request):
+    home = Path(os.environ["LOCALAPPDATA"]) / "Paseo-Connect" / "playlist"
+    os.chdir(home)
+    sys.path.insert(0, str(home))
+    import team
+    import pli_api as api
+
+    team.scope()
+    cfg = api.cfg()
+    expected = {f"{i:02}" for i in (range(1, 9) if request["side"] == "desk" else range(9, 14))}
+    if set(cfg["agents"]) != expected or set(team.LOCAL) != expected:
+        raise ValueError("wrong profile")
+    server = (home.parent / "daemon" / "server-id").read_text("utf-8-sig").strip()
+    if not re.fullmatch("srv_[A-Za-z0-9_-]+", server):
+        raise ValueError("bad server")
+    active = api.active()
+    rows = {}
+    listing = api.cli("ls", timeout=12)
+    for n, agent in sorted(cfg["agents"].items()):
+        records = [a for a in listing if a["id"] == agent]
+        a = records[0] if len(records) == 1 else {}
+        spec = team.PLAN["slots"][team.LOCAL[n]["key"]]
+        valid = bool(a and not a.get("archivedAt", True) and a["workspaceId"] == cfg["workspace"]
+                     and Path(a["cwd"]).expanduser().resolve() == team.BASE.resolve()
+                     and re.fullmatch("[a-fA-F0-9-]{36}", agent)
+                     and a["provider"] == spec["provider"] + "/" + spec["model"]
+                     and (a["thinking"] == spec["effort"] or
+                          (n == "01" and spec["effort"] == "high" and a["thinking"] == "max")))
+        if valid and int(n) > 2:
+            saved = team.obj("agent-" + n)
+            valid = saved["id"] == agent and saved["session"] == spec["session"]
+        state = "identity" if not valid else "parked" if not active else (
+            "permission" if a.get("waitingOn") or a.get("pendingPermissions") else a["status"])
+        rows[n] = {"agent": agent, "state": state, "model": a.get("provider", ""),
+                   "effort": a.get("thinking", ""), "updated": a.get("updatedAt"),
+                   "last_input": a.get("lastUserMessageAt")}
+    info = {"server": server, "workspace": cfg["workspace"], "panes": rows}
+    if request["op"] == "list":
+        if request["side"] == "gram":
+            try:
+                with closing(sqlite3.connect((home / "paseo-pli.sqlite").as_uri() +
+                                             "?mode=ro", uri=True, timeout=1)) as db:
+                    # Short turns can take, start and submit between desktop syncs.
+                    history = {}
+                    for oid, phase, at in db.execute("""select id,state,at from events
+                        where state in ('received','started','submitted')
+                        order by seq desc limit 400"""):
+                        if re.fullmatch(r"[a-z0-9][a-z0-9_-]{1,59}", oid):
+                            history.setdefault(oid, {}).setdefault(phase, at)
+                    info["worker_steps"] = history
+            except sqlite3.Error:
+                info["worker_steps"] = None
+        return info
+    n = request["role"]
+    row = rows[n]
+    if [server, cfg["workspace"], row["agent"]] != request["target"]:
+        return {"status": "identity"}
+    if request["op"] == "check" and row["state"] == "permission" and api.active():
+        return {"status": "verified"}
+    if row["state"] not in ("idle", "closed", "stopped", "running") or not api.active():
+        return {"status": "busy" if row["state"] == "permission" else "unavailable"}
+    if request["op"] == "check":
+        return {"status": "verified"}
+    if request["op"] != "send":
+        raise ValueError("unknown operation")
+    try:
+        response = api.cli("send", row["agent"], "--behavior", "queue", "--no-wait",
+                           request["text"], timeout=45)
+    except Exception:
+        return {"status": "uncertain"}
+    ok = (response.get("agentId") == row["agent"] and response.get("status") in ("sent", "queued")
+          and not response.get("error") and response.get("accepted", True) is True)
+    return {"status": response["status"] if ok else "uncertain"}
+
+
+if __name__ == "__main__":
+    try:
+        payload = json.load(sys.stdin.buffer)
+        print(json.dumps(run(payload), ensure_ascii=True))
+    except Exception:
+        sys.exit(2)

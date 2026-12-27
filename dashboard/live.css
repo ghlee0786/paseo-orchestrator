@@ -1,0 +1,58 @@
+html{color-scheme:light dark;background:light-dark(#f3f6fa,#10131a)}
+body{max-width:1280px}
+#po-console .bar{padding-right:16px}
+#po-console h2{font-size:14px}
+#po-console small,#po-console #watch,#sync,#agentInfo,#deskTime,#gramTime,.detail label,#queue,footer{font-size:12px;color:var(--grey);font-weight:400}
+#po-console .device .head{background:var(--sub);min-height:44px}
+#po-console #topgrid{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;padding:0 16px 12px}
+#po-console .devices{align-items:start}
+#po-console .member{width:100%;grid-template-columns:22px minmax(0,1fr) auto;min-height:55px}
+#po-console .member[aria-pressed=true]{background:color-mix(in srgb,var(--blue) 7%,var(--bg));box-shadow:inset 3px 0 var(--blue)}
+#po-console .member b{font-size:13px}
+#po-console .member .task{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#po-console .member .tail{gap:2px}
+#po-console .member .tail small{font-size:10px}
+#po-console .member .state{color:var(--grey);font-size:12px}
+#po-console #sync.ready,#po-console .state.running,#po-console #phase,#po-console .ok,#running{color:var(--green)}
+#po-console #notice,#po-console .state.warn,#po-console .warn,#po-console #phase.warn,#po-console #watch.warn{color:var(--orange)}
+#po-console #notice{padding:10px 16px;background:var(--sub)}
+#workflow{padding:18px 16px 10px;display:flex;gap:20px;align-items:center}
+#orbit{position:relative;flex:0 0 auto}
+#orbit circle{fill:none;stroke-width:7}
+#meter{transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dasharray .6s ease}
+#orbit>div{position:absolute;inset:0;display:grid;align-content:center;justify-items:center}
+#ratio{font-size:27px;letter-spacing:-.06em}
+.detail{flex:1;min-width:0}
+#po-console #order,#po-console #mode,#po-console #msg{display:block;width:100%;font-size:13px}
+#po-console #order{margin:4px 0 9px;text-overflow:ellipsis}
+#steps{display:grid;grid-template-columns:repeat(6,1fr);padding:0;list-style:none;gap:3px;margin:10px 0 0}
+#steps li{color:var(--grey);font-size:11px;text-align:center}
+#steps li::before{content:'';height:5px;display:block;border-radius:3px;background:var(--line);margin-bottom:6px}
+#steps li.hit::before{background:var(--green)}
+#steps li.next::before{background:linear-gradient(90deg,var(--line),var(--blue),var(--line));background-size:220% 100%;animation:sweep 1.6s linear infinite}
+@keyframes sweep{to{background-position:-220% 0}}
+#proof,#queue{margin:5px 16px;white-space:pre-wrap;max-height:86px;overflow:auto;font-size:12px}
+#queue{border-top:1px solid var(--line);padding:9px 0 5px}
+#writing{padding:10px 13px}
+#agentInfo{margin-bottom:7px}
+#po-console #msg{margin:7px 0;resize:vertical;cursor:text;line-height:1.55}
+#writing .line,#confirm .line{justify-content:space-between}
+#feedback{font-size:12px;margin-top:6px}
+#feedback:empty{display:none}
+#departments{border:1px solid var(--line);margin:8px 0;padding:6px 9px;border-radius:8px}
+#checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#checks label{font-size:12px;cursor:pointer}
+#checks input{vertical-align:middle;accent-color:var(--blue)}
+#po-console #native{font-size:12px;padding:4px 9px}
+.remoteGroup{display:grid;gap:12px;min-width:0}
+#receipts{max-height:160px;overflow:auto;padding:6px 10px;font-size:12px}
+#receipts>div{padding:5px 0}
+#po-console #receipts button{font-size:12px;padding:3px 6px;margin:2px 0 2px 6px}
+#po-console #receipts button.active{color:var(--blue);border-color:var(--blue)}
+#confirm{color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:min(90vw,420px)}
+#confirm::backdrop{background:#0d16285c}
+#confirmText{white-space:pre-wrap;max-height:40vh;overflow:auto}
+footer{padding:10px 16px;border-top:1px solid var(--line)}
+@container (max-width:910px){#po-console #topgrid{grid-template-columns:1fr}#workflow{padding-top:11px}}
+@container (max-width:650px){#po-console #topgrid,#po-console .devices{grid-template-columns:minmax(0,1fr);padding:0 8px 8px}#workflow{padding:12px 9px;gap:10px}#orbit svg{width:78px;height:78px}#ratio{font-size:20px}#orbit small{font-size:10px}#checks{grid-template-columns:1fr 1fr}#po-console .bar{gap:8px;padding:11px}#po-console .brand{width:100%}#po-console #sync{font-size:11px}#po-console .member .tail small{display:none}#steps li{font-size:10px}#po-console .member{min-height:52px}}
+@media (prefers-reduced-motion:reduce){#steps li.next::before{animation:none}#meter{transition:none}}

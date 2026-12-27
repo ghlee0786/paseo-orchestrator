@@ -1,6 +1,8 @@
 """Install only into an existing Paseo playlist runtime. Never copy a live ledger."""
 import argparse
 import ast
+import os
+import secrets
 import shutil
 import tempfile
 from pathlib import Path
@@ -137,6 +139,31 @@ def docs(src, ops):
 """
 
 
+def install_file(target, text):
+    # A Windows TemporaryDirectory created by elevated SSH can be admin-only.
+    # Stage beside the target. Existing files keep their security descriptors.
+    temp = target.with_name("." + target.name + "." + secrets.token_hex(12))
+    with temp.open("x", encoding="utf8", newline="\n") as out:
+        try:
+            out.write(text)
+        except BaseException:
+            out.close()
+            temp.unlink(missing_ok=True)
+            raise
+    try:
+        if os.name == "nt" and target.exists():
+            import ctypes
+            replace = ctypes.WinDLL("kernel32", use_last_error=True).ReplaceFileW
+            replace.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_wchar_p,
+                                ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p)
+            if not replace(str(target), str(temp), None, 0, None, None):
+                raise ctypes.WinError(ctypes.get_last_error())
+        else:
+            temp.replace(target)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def install(root, apply=False):
     root = root.resolve(strict=True)
     src = {name: (root / name).read_text(encoding="utf-8-sig") for name in
@@ -181,20 +208,17 @@ def install(root, apply=False):
         if (root / n).exists():
             shutil.copy2(root / n, backup / n)
     installed = []
-    with tempfile.TemporaryDirectory(dir=root) as stage:
-        try:
-            for n in changed:
-                tmp = Path(stage) / n
-                tmp.write_text(result[n], encoding="utf8", newline="\n")
-                tmp.replace(root / n)
-                installed.append(n)
-        except BaseException:
-            for n in reversed(installed):
-                if (backup / n).exists():
-                    shutil.copy2(backup / n, root / n)
-                else:
-                    (root / n).unlink()
-            raise
+    try:
+        for n in changed:
+            install_file(root / n, result[n])
+            installed.append(n)
+    except BaseException:
+        for n in reversed(installed):
+            if (backup / n).exists():
+                shutil.copy2(backup / n, root / n)
+            else:
+                (root / n).unlink()
+        raise
 
 
 def main():

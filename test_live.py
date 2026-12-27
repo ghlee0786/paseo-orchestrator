@@ -1,0 +1,176 @@
+"""Offline guard tests. No production messages, SSH access or local daemon needed."""
+import concurrent.futures
+import http.client
+import json
+import sqlite3
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from contextlib import closing
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent / "live"))
+from bridge import Bridge, format_message
+from playlist import SIDES
+from serve import Server
+from integrations.videoflow.install import install_file
+
+
+class LiveTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.calls = []
+        self.b = Bridge(self.home, self.fake)
+        self.req = dict(role="10", mode="chief", id="a"*32, text="한글 테스트")
+        with closing(self.connect()) as c, c:
+            c.executescript("""
+              create table orders(id text,dept text,state text,updated real,summary text,
+                                  proof text,ticket text,alert text);
+              create table events(id text,state text,at real);
+              create table meta(key text,val real);
+              insert into meta values('heartbeat',0);
+            """)
+            c.execute("update meta set val=?", (time.time(),))
+        for s in SIDES:
+            self.b.refresh(s)
+
+    def connect(self):
+        return sqlite3.connect(self.home / "paseo-pli.sqlite")
+
+    def fake(self, side, op="list", **params):
+        if op == "list":
+            return {"server": "hidden-host", "workspace": "hidden-workspace",
+                    "panes": {n: dict(state="idle", agent="private-" + n) for n in SIDES[side]},
+                    "worker_steps": {"po-sample": {"received": 3, "started": 4, "submitted": 5}}}
+        self.calls.append((side, params))
+        return {"status": "queued"}
+
+    def test_two_hosts_no_private_ids(self):
+        data = self.b.state()
+        self.assertEqual([len(h["panes"]) for h in data["hosts"].values()], [8,5])
+        self.assertNotIn("hidden-", json.dumps(data))
+        self.assertNotIn("private-", json.dumps(data))
+
+    def test_default_chief(self):
+        self.assertEqual(self.b.send(self.req)["dest"], "01")
+        self.assertEqual(self.calls[0][0], "desk")
+        self.assertIn(self.req["text"], self.calls[0][1]["text"])
+        self.assertNotIn(self.req["text"], json.dumps(self.b.state(), ensure_ascii=False))
+
+    def test_direct_requires_exact_role(self):
+        direct = dict(self.req, mode="direct")
+        for bad in ("", "01", "11"):
+            with self.assertRaises(ValueError):
+                self.b.send(dict(direct, confirm=bad))
+        self.assertFalse(self.calls)
+        self.assertEqual(self.b.send(dict(direct, confirm="10"))["dest"], "10")
+        self.assertEqual(self.calls[0][0], "gram")
+
+    def test_only_chief_assigns(self):
+        req = dict(self.req, mode="assign", departments=["03", "10"])
+        result = self.b.send(req)
+        self.assertEqual(result["dest"], "01")
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(set(result["tasks"].values())), 2)
+        for n, task in result["tasks"].items():
+            self.assertIn(f"assign {n} {task}", self.calls[0][1]["text"])
+        self.assertEqual(self.b.state()["book"]["orders"], [])
+
+    def test_reject_invalid_routes(self):
+        for roles in (["01"], ["14"], ["10","10"], [], ["10","xy"]):
+            with self.assertRaises(ValueError):
+                self.b.send(dict(self.req,mode="assign",departments=roles))
+        for text in (" ", "a"*3201, "\x00"):
+            with self.assertRaises(ValueError):
+                format_message(dict(self.req,text=text))
+        self.assertFalse(self.calls)
+
+    def test_parallel_duplicate_one_delivery(self):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(self.b.send, [self.req]*6))
+        self.assertEqual(len(self.calls),1)
+        with self.assertRaises(ValueError):
+            self.b.send(dict(self.req,text="other"))
+
+    def test_uncertain_not_replayed_after_restart(self):
+        def broken(*a, **kw):
+            raise TimeoutError()
+        self.b.transport = broken
+        self.assertEqual(self.b.send(self.req)["status"], "uncertain")
+        again = Bridge(self.home, self.fake).send(self.req)
+        self.assertTrue(again["duplicate"])
+        self.assertFalse(self.calls)
+
+    def test_offline_gram_does_not_freeze_desktop(self):
+        self.b.hosts["gram"]["at"] -= 60
+        self.assertEqual(self.b.state()["hosts"]["gram"]["panes"]["10"]["state"],"offline")
+        with self.assertRaises(ValueError):
+            self.b.send(dict(self.req,mode="assign",departments=["10"]))
+        self.assertEqual(self.b.send(self.req)["dest"],"01")
+
+    def test_permission_blocks_send(self):
+        for state in ("permission","identity","parked","error"):
+            self.b.hosts["desk"]["panes"]["01"]["state"] = state
+            with self.assertRaises(ValueError):
+                self.b.send(self.req)
+        self.assertFalse(self.calls)
+
+    def test_ledger_unavailable(self):
+        with closing(self.connect()) as c, c:
+            c.execute("update meta set val=0")
+            c.execute("insert into orders values ('work','10','started',3,'','',?,'')",
+                      (json.dumps(dict(id="work", dept="10", title="test")),))
+        with self.assertRaises(ValueError):
+            self.b.send(dict(self.req, mode="assign", departments=["03"]))
+        self.assertFalse(self.calls)
+
+    def test_empty_ledger_can_wake(self):
+        with closing(self.connect()) as c, c:
+            c.execute("update meta set val=0")
+        self.assertEqual(self.b.send(dict(self.req,mode="assign",departments=["03"]))["dest"],"01")
+
+    def test_worker_phases_cannot_accept(self):
+        with closing(self.connect()) as c, c:
+            t = dict(id="po-sample", dept="10", title="test", token="hidden-key")
+            c.execute("insert into orders values ('po-sample','10','sent',2,'','',?,'')",
+                      (json.dumps(t),))
+            c.execute("insert into events values ('po-sample','queued',1)")
+        o = self.b.state()["book"]["orders"][0]
+        self.assertEqual(set(o["steps"]), {"queued","received","started"})
+        self.assertTrue(o["worker_submitted"])
+        self.assertEqual(o["state"], "sent")
+        self.assertNotIn("hidden-key",str(o))
+
+    def test_loopback_only(self):
+        with Server(self.b) as server:
+            def query(method, path, **headers):
+                t = threading.Thread(target=server.handle_request)
+                t.start()
+                with closing(http.client.HTTPConnection(server.address, timeout=3)) as cli:
+                    cli.request(method, path, headers=headers)
+                    res = cli.getresponse()
+                    res.read()
+                t.join()
+                return res.status
+            auth = {"X-Dashboard": server.token}
+            self.assertEqual(query("GET","/state"),403)
+            self.assertEqual(query("GET","/state", **auth),200)
+            self.assertEqual(query("GET","/state",Host="untrusted",**auth),403)
+            self.assertEqual(query("POST","/send",Origin="https://example.org",**auth),403)
+            self.assertEqual(query("GET","/../live/bridge.py",**auth),404)
+            self.assertFalse(self.calls)
+
+    def test_same_directory_install(self):
+        path = self.home / "worker.py"
+        install_file(path,"first")
+        install_file(path,"second")
+        self.assertEqual(path.read_text(),"second")
+        self.assertFalse(list(self.home.glob(".worker.py.*")))
+
+
+if __name__ == "__main__":
+    unittest.main()
