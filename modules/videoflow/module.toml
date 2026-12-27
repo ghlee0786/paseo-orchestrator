@@ -1,0 +1,64 @@
+[module]
+api = 1
+id = "videoflow"
+name = "VideoFlow"
+version = "1.0.0"
+
+[legacy]
+ledger_role = "02"
+lead_role = "01"
+no_follow_up = ["01", "04", "05"]
+checkpoint_root = "operations"
+received_seconds = 300
+started_seconds = 900
+review_seconds = 3600
+
+[roles]
+producer = "Executive producer"
+research = "Reference researcher"
+sources = "Source curator"
+planning = "Storyboard planner"
+editing = "Video editor"
+quality = "Independent quality reviewer"
+ledger = "Production ledger manager"
+
+[[steps]]
+id = "intake"
+role = "producer"
+task = "Record the user's scope, exclusions, target duration, output requirements and acceptance criteria."
+
+[[steps]]
+id = "research"
+role = "research"
+after = ["intake"]
+task = "Identify references, audience fit, original publishers and timestamps. Distinguish verified facts from assumptions."
+
+[[steps]]
+id = "sources"
+role = "sources"
+after = ["research"]
+task = "Check duplicates, rights, source quality and local accessibility. Hand off a cleared source inventory with paths and evidence."
+
+[[steps]]
+id = "storyboard"
+role = "planning"
+after = ["sources"]
+task = "Prepare a timed shot list with approved sources, captions, transitions, audio cues, checks and requested output settings."
+
+[[steps]]
+id = "edit"
+role = "editing"
+after = ["storyboard"]
+task = "Check the approved brief and accessible materials before editing. Record project, timeline and draft export evidence. Skip any unapproved paid or external actions."
+
+[[steps]]
+id = "review"
+role = "quality"
+after = ["edit"]
+task = "Independently inspect the actual draft for frame, audio, subtitle timing, alignment with the brief and rights issues. Block on unresolved findings."
+
+[[steps]]
+id = "handoff"
+role = "ledger"
+after = ["review"]
+task = "Record draft and review references, remaining decisions, and the next safe action. Do not publish."

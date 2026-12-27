@@ -1,45 +1,68 @@
 # Paseo Orchestration
 
-Paseo Orchestration coordinates VideoFlow playlist agents across a desktop and a laptop. It queues reports for the lead agent and resumes ledger work when a prerequisite has been accepted and verified.
+A local workflow engine for replaceable skill modules and Paseo agents. It records assignments, receipts, review decisions and dependencies in SQLite. Each module supplies its own workflow and instructions. Python 3.12, standard library only.
 
-This extension runs on Python 3.12 with the standard library. It requires an existing Paseo playlist runtime, registered agents, a ledger, and a configured connection between the two machines. The repository does not include accounts, session data, production files, or live ledgers.
+## Test the engine without credentials
 
-## How it works
+Run these commands from the repository root. The demos use temporary databases and simulated reports. They reopen the run between steps and never contact a model.
 
-- The desktop owns assignments. Each machine keeps its own receipts and runs its assigned Paseo agents. Existing project files and handoff notes stay in place. Avoid opening the same active conversation in Herdr at the same time.
-- Reports enter the lead agent’s queue even during an active turn. Permission requests pause delivery. If delivery is uncertain, the watcher avoids resending the message. Unread reports remain visible to the periodic check.
-- When a prerequisite is the only blocker, the ledger agent saves a checkpoint and records `WAIT-FOR <task-id> operations/<filename>.md`. Use a normal blocked status for authentication, approval, or other dependencies.
-- The watcher verifies the accepted prerequisite, evidence digest, assignment scope, checkpoint, and receipt. It requeues the same task once per dependency without waiting for the lead agent’s heartbeat. Remote latency can extend the polling interval.
-- An idle agent gets one follow-up per unchanged receipt after five minutes without starting or fifteen minutes without progress. Editors, blocked tasks, pending permissions, and unconfirmed deliveries are excluded. The lead agent still sees unresolved alerts.
-- Periodic review requests for unchanged evidence are limited to one per hour. Submission, acceptance, and user approval remain separate steps.
-- Restoration allows the lead agent to keep a live effort setting of `max` when the saved plan specifies `high`. Model and session checks remain in place.
-
-## Test and install
-
-Run the unit tests from the repository root.
-
-```powershell
-python.exe -B -X utf8 -m unittest -v
+```sh
+python -B -m unittest discover
+python -B -m paseo_engine --module modules/videoflow demo
+python -B -m paseo_engine --module modules/dev.pilot demo
 ```
 
-On each machine, preview the changes and run the isolated integration checks. These checks use a temporary directory and simulated agent delivery. They do not exercise live model responses.
+| Layer | Owns |
+| --- | --- |
+| [Engine](paseo_engine/engine.py) | Transactional handoffs, run identity, claim recovery, evidence and review |
+| [Module loader](paseo_engine/manifest.py) | Data-only manifests, dependency checks and skill version pinning |
+| [Transport](paseo_engine/transport.py) | Agent, workspace and directory checks, busy or permission waits, queued delivery |
+| [VideoFlow](modules/videoflow) | Production brief, research, sources, storyboard, editing, independent review and handoff |
+| [Pilot](modules/dev.pilot) | Project and lane inspection, isolated changes, testing and review using the project's [dev.pilot harness](https://github.com/ghlee0786/dev.pilot) |
+| [Existing playlist adapter](integrations/videoflow/README.md) | Upgrades for the original two-host runtime with its own watcher, session mappings and receipt books |
 
-```powershell
-$runtime = Join-Path $env:LOCALAPPDATA 'Paseo-Connect\playlist'
-python.exe -B -X utf8 install.py $runtime
-python.exe -B -X utf8 verify_runtime.py $runtime
+The engine can run without either existing harness installed. Actual production and development require their respective tools and authorization. A skill hands the task to an agent. It does not install the harness or run local scripts on load. The shared engine is operator-driven. It does not import live conversations or automatically collect model replies. The existing two-host playlist still runs through its adapter. Do not dispatch the same work through both ledgers.
+
+## Add or swap a module
+
+Copy a module folder, choose a new ID, write a short `SKILL.md` and declare roles and steps in `module.toml`. No Python registration is required. Keep environment bindings outside the module. Run `check` and `demo` before connecting a real profile.
+
+- API 1 requires a module ID, name and version, role labels, and 1–100 steps. A step has an ID, role, task and up to four dependencies in `after`. The loader rejects cycles, unknown references, missing text and unexpected fields. The optional legacy section belongs to the compatibility adapter.
+- Use a local database outside the repository. The pair of module ID and run ID identifies one run. Modules can reuse run and step names. Each run pins the manifest and skill digest. To resume after editing a module, restore the original version. Use a fresh run for a new version.
+- Only load trusted local profiles and skills. Skill text enters the agent context. The profile selects the executable and its arguments. Keep credentials in the local Paseo profile. The SQLite file contains cleartext briefs and receipts and is intended for one trusted operator.
+
+## Operator example
+
+Use a local TOML profile with one entry per role. Point the command at a native executable or Node and the Paseo CLI entry point. Configure the active host in the local CLI environment. The example has placeholder values and covers only the first role.
+
+```toml
+module = "dev.pilot"
+command = ["node", "/absolute/path/to/cli/bin/paseo"]
+[bindings.developer]
+agent_id = "replace-with-current-agent"
+workspace_id = "replace-with-current-workspace"
+cwd = "/absolute/project/path"
 ```
 
-Apply the update on the laptop first, then on the desktop.
-
 ```powershell
-python.exe -B -X utf8 install.py $runtime --apply
-python.exe -B -X utf8 "$runtime\agent_workspace.py" check
-python.exe -B -X utf8 "$runtime\team.py" health
+$run = @('--module','modules/dev.pilot','--db',"$HOME/paseo-demo.sqlite",'--run','example')
+python -m paseo_engine @run init --brief 'Inspect the test failure and propose a scoped change'
+python -m paseo_engine @run dispatch intake --profile "$HOME/pilot.local.toml"
+python -m paseo_engine @run status
 ```
 
-The installer saves changed files under the runtime’s `backup` directory. If an older watcher is running, wait for deliveries to finish, stop only that watcher, and run `python.exe -B -X utf8 "$runtime\team.py" wake` on the desktop. The watcher starts when work is pending.
+Dispatch defaults to read-only preflight. Only add `--send` when you intend to send work to a verified agent. A ticket identifies one attempt. Record the resulting short UTF-8 report from a trusted source, read it and check its supporting artifacts. Accept only after independent review.
 
-## Rollback
+```powershell
+python -m paseo_engine @run submit intake --ticket $ticket --file "$HOME/report.txt"
+python -m paseo_engine @run evidence intake
+python -m paseo_engine @run accept intake --ticket $ticket --proof $proof
+python -m paseo_engine @run history
+```
 
-Once deliveries finish, stop the watcher and restore the backed-up files to their original locations. Restart the watcher. Older code ignores the new module. Leave the ledger and conversation files in place.
+- The CLI returns the ticket on dispatch and the proof on submission. A digest checks the recorded text, not the truth of its claims or the contents of referenced files. Keep reports within 2,048 UTF-8 bytes. Each handoff includes the original brief and accepted **direct** predecessor reports.
+- `block` and `release` require a ticket and reason. `rework` requires a ticket, proof and reason. Releasing or requesting rework makes another attempt eligible. The next explicit dispatch generates a fresh ticket. Accepting a report never merges code, publishes media or grants external permissions.
+- A successful queued send is a delivery receipt. A busy, offline or mismatched destination stays ready. An ambiguous reply or process loss requires an operator to inspect the original destination and call `reconcile` with the ticket, reason and explicit outcome. Never mark a message undelivered without checking the destination. Reconciliation cannot run during live delivery. Keep the SQLite file and lock files on a local filesystem.
+- When all prerequisites are accepted, the next step becomes ready in the same transaction. Dispatch it separately. The standalone CLI uses one configured host per invocation. Multi-host discovery, automated replies and a UI are outside this release.
+
+See the [verification notes](docs/verification.md) and [playlist upgrade guide](integrations/videoflow/README.md).

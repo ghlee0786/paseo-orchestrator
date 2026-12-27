@@ -5,9 +5,9 @@ import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-import paseo_workflow as workflow
+from integrations.videoflow import paseo_workflow as workflow
 
 
 class Host:
@@ -84,6 +84,32 @@ class Tests(unittest.TestCase):
 
     def state(self):
         return self.h.getorder(self.db, "job")["state"]
+
+    def test_policy_rejects_cross_module_and_invalid_settings(self):
+        source = workflow.MANIFEST.read_text(encoding="utf8")
+        for key, replacement in (('id = "videoflow"', 'id = "codeflow"'),
+                                 ('api = 1', 'api = true'),
+                                 ('checkpoint_root = "operations"', 'checkpoint_root = "../other"'),
+                                 ('ledger_role = "02"', 'ledger_role = "01"'),
+                                 ('started_seconds = 900', 'started_seconds = false')):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                workflow.Policy.parse(source.replace(key, replacement))
+
+    def test_module_drives_role_and_follow_up_window(self):
+        source = workflow.MANIFEST.read_text(encoding="utf8")
+        custom = source.replace('ledger_role = "02"', 'ledger_role = "08"')
+        custom = custom.replace("started_seconds = 900", "started_seconds = 20")
+        self.db.execute("UPDATE mail SET state='started',updated=100")
+        with patch.object(workflow, "policy", workflow.Policy.parse(custom)), patch.object(workflow.time, "time") as now:
+            now.return_value = 119
+            workflow.tick(self.h, self.db)
+            self.h.alert.assert_not_called()
+            self.assertEqual(self.state(), "blocked")
+            workflow.follow_up(self.h, self.db, self.ticket)
+            self.h.ring.assert_not_called()
+            now.return_value = 120
+            workflow.follow_up(self.h, self.db, self.ticket)
+            self.h.ring.assert_called_once_with("02", "follow", "one")
 
     def test_one_shot_even_if_paused_again(self):
         workflow.tick(self.h, self.db)

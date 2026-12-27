@@ -1,0 +1,26 @@
+[module]
+api = 1
+id = "dev.pilot"
+name = "Pilot"
+version = "1.0.0"
+
+[roles]
+developer = "Pilot lane owner"
+reviewer = "Verification reviewer"
+
+[[steps]]
+id = "intake"
+role = "developer"
+task = "Check the installed Pilot version, status and existing lanes. Identify the requested scope, repository checks and any overlapping files. Reuse a matching lane where appropriate."
+
+[[steps]]
+id = "implement"
+role = "developer"
+after = ["intake"]
+task = "Use the authorized Pilot lane and its isolated worktree. Make the scoped change, run targeted checks, and record the lane ID, branch, commit and changed files. Do not merge."
+
+[[steps]]
+id = "review"
+role = "reviewer"
+after = ["implement"]
+task = "Inspect the lane diff and actual check results. Use Pilot check when needed. Failures and timeouts require investigation. Record the lane ID and exact evidence for the operator. Stop before acceptance or push."

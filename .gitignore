@@ -5,3 +5,8 @@ __pycache__/
 *.log
 .env*
 backup/
+*.local.toml
+*.sqlite-*
+*.lock
+*.db
+*.db-*
