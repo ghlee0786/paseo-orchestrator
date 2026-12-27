@@ -1,26 +1,28 @@
 # Paseo Orchestration
 
-VideoFlow 플리의 기존 Paseo Agent 환경에 설치하는 업무 조정 모듈이다. Python 3.12 표준 라이브러리를 사용한다. 기존 플리 런타임, 역할 등록, 원장, 원격 통신 설정이 필요하다. 이 저장소에 계정 정보, 세션 파일, 사용자 자료나 원장은 없다.
+Paseo Orchestration coordinates VideoFlow playlist agents across a desktop and a laptop. It queues reports for the lead agent and resumes ledger work when a prerequisite has been accepted and verified.
 
-## 운영 방식
+This extension runs on Python 3.12 with the standard library. It requires an existing Paseo playlist runtime, registered agents, a ledger, and a configured connection between the two machines. The repository does not include accounts, session data, production files, or live ledgers.
 
-- 데스크톱이 배정 원장을 관리한다. 각 장비는 자체 수신 원장과 해당 장비의 Paseo Agent를 쓴다. 기존 인계 문서와 제작 폴더는 이동하지 않는다. 실행 중인 같은 대화를 Herdr에서 동시에 열지 않는다.
-- 총괄이 작업 중이어도 보고 알림을 Paseo의 queue 방식으로 보낸다. 권한 대기 시 보류한다. 결과가 불분명한 전송은 중복 발송하지 않으며 읽지 않은 보고는 정기 점검에도 노출한다.
-- 원장관리 담당자가 선행 업무만 기다린다면 진행 지점을 저장하고 차단 사유를 `WAIT-FOR <선행ID> operations/<파일명>.md`로 기록한다. 사용자 승인이나 인증 등 다른 조건이 있다면 일반 차단으로 기록한다.
-- 감시기가 다음 점검에서 선행 인수, 증거 해시, 범위, 체크포인트 파일과 수신 기록을 확인한다. 같은 업무와 선행 ID 조합은 한 번만 대기열에 되돌린다. 이후 기존 접수와 제출 절차를 거친다. 정기 점검과 분리되어 있지만 원격 응답 지연 등으로 점검 간격은 길어질 수 있다.
-- 접수 후 5분, 착수 후 15분 동안 갱신이 없으면 유휴 담당자에게 동일 수신 상태당 한 번 진행 확인을 보낸다. 편집 담당, 권한 대기, 차단, 미확인 전송은 제외한다. 응답이 없으면 기존 총괄 경고가 유지된다.
-- 정기 점검에서 같은 제출 증거에 대한 검토 요청은 한 시간에 한 번으로 제한한다. 제출과 인수는 구분한다. 검토와 인수, 승인 등은 자동 처리하지 않는다.
-- 총괄의 저장된 추론 강도가 high이고 현재 선택이 max인 경우에도 복구한다. 모델과 대화 연결 검사는 유지한다.
+## How it works
 
-## 설치와 검증
+- The desktop owns assignments. Each machine keeps its own receipts and runs its assigned Paseo agents. Existing project files and handoff notes stay in place. Avoid opening the same active conversation in Herdr at the same time.
+- Reports enter the lead agent’s queue even during an active turn. Permission requests pause delivery. If delivery is uncertain, the watcher avoids resending the message. Unread reports remain visible to the periodic check.
+- When a prerequisite is the only blocker, the ledger agent saves a checkpoint and records `WAIT-FOR <task-id> operations/<filename>.md`. Use a normal blocked status for authentication, approval, or other dependencies.
+- The watcher verifies the accepted prerequisite, evidence digest, assignment scope, checkpoint, and receipt. It requeues the same task once per dependency without waiting for the lead agent’s heartbeat. Remote latency can extend the polling interval.
+- An idle agent gets one follow-up per unchanged receipt after five minutes without starting or fifteen minutes without progress. Editors, blocked tasks, pending permissions, and unconfirmed deliveries are excluded. The lead agent still sees unresolved alerts.
+- Periodic review requests for unchanged evidence are limited to one per hour. Submission, acceptance, and user approval remain separate steps.
+- Restoration allows the lead agent to keep a live effort setting of `max` when the saved plan specifies `high`. Model and session checks remain in place.
 
-저장소 루트에서 단위 시험을 실행한다.
+## Test and install
+
+Run the unit tests from the repository root.
 
 ```powershell
 python.exe -B -X utf8 -m unittest -v
 ```
 
-각 장비에서 기존 플리 런타임 경로를 지정한다. 우선 변경 예정 파일과 격리 시험 결과를 확인한다.
+On each machine, preview the changes and run the isolated integration checks. These checks use a temporary directory and simulated agent delivery. They do not exercise live model responses.
 
 ```powershell
 $runtime = Join-Path $env:LOCALAPPDATA 'Paseo-Connect\playlist'
@@ -28,7 +30,7 @@ python.exe -B -X utf8 install.py $runtime
 python.exe -B -X utf8 verify_runtime.py $runtime
 ```
 
-격리 시험은 임시 폴더와 가짜 전송을 사용한다. 실제 모델 응답이나 원격 품질을 보증하지 않는다. 설치 시 먼저 그램, 이어서 데스크톱을 적용한다.
+Apply the update on the laptop first, then on the desktop.
 
 ```powershell
 python.exe -B -X utf8 install.py $runtime --apply
@@ -36,4 +38,8 @@ python.exe -B -X utf8 "$runtime\agent_workspace.py" check
 python.exe -B -X utf8 "$runtime\team.py" health
 ```
 
-설치기는 변경 파일을 런타임의 backup 아래 별도 폴더에 보존한다. 기존 감시기가 실행 중이라면 전송 중인 업무가 없는 시점에 해당 감시기만 종료하고 데스크톱에서 `team.py wake`를 실행한다. 감시기는 작업이 필요할 때만 동작한다. 복구가 필요하면 같은 조건에서 백업의 파일을 원래 위치로 복사하고 감시기를 다시 시작한다. 최초 설치 시 추가된 모듈은 이전 코드에서 참조하지 않는다. 원장과 대화 파일은 되돌리지 않는다.
+The installer saves changed files under the runtime’s `backup` directory. If an older watcher is running, wait for deliveries to finish, stop only that watcher, and run `python.exe -B -X utf8 "$runtime\team.py" wake` on the desktop. The watcher starts when work is pending.
+
+## Rollback
+
+Once deliveries finish, stop the watcher and restore the backed-up files to their original locations. Restart the watcher. Older code ignores the new module. Leave the ledger and conversation files in place.
