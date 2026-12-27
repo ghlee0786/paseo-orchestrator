@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent / "live"))
 from bridge import Bridge, format_message
 from playlist import SIDES
 from serve import Server
+from native import handle
 from integrations.videoflow.install import install_file
 
 
@@ -172,6 +173,29 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(steps, dict(queued=4,sent=5,received=6,started=7,submitted=8,accepted=10))
         with closing(self.connect()) as c:
             self.assertEqual(c.execute("select at from events where state='sent'").fetchone()[0],7)
+
+    def test_native_snapshot_has_no_local_server_dependency(self):
+        data = handle({"op": "state"}, self.b)
+        self.assertTrue(data["book"]["remote_events"])
+        self.assertEqual(sum(len(h["panes"]) for h in data["hosts"].values()), 13)
+        self.assertEqual(self.calls, [])
+
+    def test_native_navigation_is_scoped(self):
+        for n in ("01","04","09","13"):
+            self.assertEqual(handle(dict(op="open",role=n),self.b),
+                             dict(agentId="private-"+n,serverId="hidden-host"))
+        with self.assertRaises(KeyError):
+            handle(dict(op="open",role="14"),self.b)
+        with self.assertRaises(ValueError):
+            handle(dict(op="exec",role="01"),self.b)
+        self.assertEqual(self.calls, [])
+
+    def test_native_and_web_share_delivery_receipts(self):
+        req = dict(self.req,op="send",mode="assign",departments=["07","13"])
+        result = handle(req,self.b)
+        self.assertEqual(result["dest"],"01")
+        self.assertTrue(self.b.send(req)["duplicate"])
+        self.assertEqual(len(self.calls),1)
 
     def test_loopback_only(self):
         with Server(self.b) as server:

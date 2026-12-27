@@ -4,6 +4,10 @@ A local workflow engine for replaceable skill modules and Paseo agents. It recor
 
 ## Live playlist dashboard
 
+The [native Paseo plugin](plugin/) adds a **플리 대시보드** item to the sidebar. It uses the existing desktop daemon and a short-lived Python helper, with no web listener. Review the plugin on a trusted desktop before installing via [install_plugin.ps1](live/install_plugin.ps1). Its client needs your approval inside Paseo. See the [Korean setup and verification guide](docs/live-playlist.ko.md) for requirements, privacy and removal.
+
+### Standalone browser option
+
 Run [live/serve.py](live/serve.py) on a Windows desktop with the existing two-machine playlist runtime. It reads both registered Paseo hosts and the team ledger. Messages and assignments reach real agents. See the [setup, routing and verification guide](docs/live-playlist.ko.md). The loopback service uses only Python's standard library and the existing local Paseo and OpenSSH tools.
 
 ## Explore the offline prototype
