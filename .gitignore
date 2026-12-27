@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.sqlite*
+*.json
+*.log
+.env*
+backup/
