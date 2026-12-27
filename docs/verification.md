@@ -1,5 +1,7 @@
 # Verification and integration boundaries
 
+See [the release scenario matrix](scenarios.md) for the browser, real CLI subprocess, and native window checks. The browser fixtures, engine ledgers and existing two-host workspace are independent test environments.
+
 ## Acceptance checks
 
 | Failure mode | Expected result | Test |

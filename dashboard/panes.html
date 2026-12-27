@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Paseo Orchestration · Pane inspector</title>
+    <link rel="stylesheet" href="./panes.css" />
+  </head>
+  <body>
+    <div id="paseo-pane-brief" lang="ko" aria-label="Paseo 플리 업무 화면">
+      <div class="pp-top">
+        <span class="pp-mark"
+          ><svg
+            width="16"
+            height="16"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 16V4h7a4 4 0 0 1 0 8H8M8 8h4" /></svg></span
+        ><span class="pp-brand">Paseo <span class="pp-faint">　/</span></span
+        ><span>VideoFlow 플리</span><span class="pp-demo">예시 화면</span>
+      </div>
+      <div class="pp-body">
+        <aside class="pp-side" aria-label="기기별 부서와 담당자"></aside>
+        <main class="pp-main">
+          <div class="pp-over">
+            <h2>제작 현황</h2>
+            <span class="pp-faint">14:32 기준 · 기기 2대</span>
+          </div>
+          <div class="pp-counts"></div>
+          <div class="pp-call">
+            <span
+              ><strong>사용자 확인 1건 · 후속 업무 2건 대기</strong>원본 후보
+              열람에 그램 계정 권한이 필요합니다.</span
+            >
+            <button data-person="9" type="button">09 담당자 보기 →</button>
+          </div>
+          <section class="pp-detail" aria-live="polite"></section>
+          <div class="pp-tabs">
+            <button type="button" data-view="flow" aria-pressed="true">
+              연결 업무</button
+            ><button type="button" data-view="log" aria-pressed="false">
+              이벤트 기록
+            </button>
+          </div>
+          <div class="pp-bottom" aria-live="polite"></div>
+          <div class="pp-footer">
+            <svg
+              viewBox="0 0 20 20"
+              stroke="currentColor"
+              fill="none"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <circle cx="10" cy="10" r="8" />
+              <path d="M10 9v5M10 6v1" /></svg
+            >읽기 전용 미리보기 · 실제 작업과 계정은 변경되지 않음
+          </div>
+        </main>
+      </div>
+    </div>
+    <script src="./panes.js"></script>
+  </body>
+</html>

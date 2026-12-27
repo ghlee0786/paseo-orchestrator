@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Paseo Orchestration · Dashboard</title>
+    <link rel="stylesheet" href="./index.css" />
+  </head>
+  <body>
+    <div id="po-console" lang="ko" aria-label="Paseo Orchestration 대시보드">
+      <header class="bar">
+        <div class="brand">
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 28 28"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            aria-hidden="true"
+          >
+            <path d="M7 7h8a6 6 0 1 1 0 12h-3M7 11v10" />
+            <circle cx="7" cy="7" r="3" fill="currentColor" />
+            <circle cx="7" cy="21" r="3" fill="currentColor" />
+            <circle cx="21" cy="13" r="3" fill="currentColor" /></svg
+          >Paseo Orchestration
+        </div>
+        <span class="demo">시뮬레이션</span>
+        <label
+          >하네스<select id="po-module" aria-label="하네스 선택"></select
+        ></label>
+      </header>
+      <section id="po-home">
+        <div class="stats" aria-live="polite"></div>
+        <div class="area">
+          <div class="head">
+            <div class="line">
+              <h2>업무 흐름</h2>
+              <span class="tiny" id="po-cases"></span>
+            </div>
+            <div class="options">
+              <button type="button" id="po-link" aria-pressed="false">
+                Gram 끊김 시험</button
+              ><button type="button" class="primary" id="po-play">
+                ▶ 인계 재생
+              </button>
+            </div>
+          </div>
+          <div class="canvas"></div>
+          <div class="note" aria-live="polite"></div>
+        </div>
+        <div class="head rosterhead">
+          <h2>담당 패널</h2>
+          <span class="tiny">최근 상태 6구간　과거 → 현재</span>
+        </div>
+        <div class="devices"></div>
+        <div class="foot">
+          예시 데이터 · 움직이는 막대는 작업 중, 이동하는 점은 인계 중입니다.
+          패널을 누르면 대화 이동을 미리 볼 수 있습니다.
+        </div>
+      </section>
+      <section id="po-chat" class="dialog" hidden>
+        <div class="head">
+          <button type="button" id="po-back">← 대시보드</button
+          ><span class="tiny">Paseo 대화 이동 예시 · 실제 전송 없음</span>
+        </div>
+        <div class="context"></div>
+        <div class="chat" aria-live="polite"></div>
+        <div class="compose">
+          <div class="line">
+            <span class="dest"></span
+            ><button id="po-direct" type="button"></button>
+          </div>
+          <textarea
+            id="po-message"
+            placeholder="예시 지시를 입력하세요"
+            aria-label="메시지 초안"
+            rows="3"
+            maxlength="1200"
+          ></textarea>
+          <div class="line">
+            <span class="tiny">Enter 전송 · Shift + Enter 줄바꿈</span
+            ><button type="button" id="po-send" class="primary">
+              총괄에게 보내기
+            </button>
+          </div>
+        </div>
+        <div class="warnbox" hidden>
+          <strong id="po-question"></strong>
+          <div>이 메시지는 총괄에게 전달되지 않습니다.</div>
+          <div class="line">
+            <button id="po-cancel" type="button">취소</button
+            ><button id="po-confirm" type="button" class="primary">
+              이번만 직접 보내기
+            </button>
+          </div>
+        </div>
+        <div class="receipt" role="status"></div>
+      </section>
+    </div>
+    <script src="./fixtures.js"></script>
+    <script src="./index.js"></script>
+  </body>
+</html>

@@ -2,6 +2,16 @@
 
 A local workflow engine for replaceable skill modules and Paseo agents. It records assignments, receipts, review decisions and dependencies in SQLite. Each module supplies its own workflow and instructions. Python 3.12, standard library only.
 
+## Explore the dashboard
+
+Open [dashboard/index.html](dashboard/index.html) from a local checkout. Keep the adjacent scripts and stylesheets together. Select a harness, play a handoff, disconnect the simulated laptop or open a pane. [Pane inspector](dashboard/panes.html) is the companion detail view. The UI uses Korean labels.
+
+![VideoFlow desktop and laptop dashboard with sample data](docs/dashboard.png)
+
+[Preview the Pilot layout](docs/pilot.png) · [Scenario matrix](docs/scenarios.md) · [Dashboard plan in Korean](docs/paseo-orchestration-dashboard-plan.ko.md)
+
+These are offline interactive prototypes with synthetic fixtures. Text stays in that page until reload. No model receives it. The prototypes do not override the native Paseo composer or read production ledgers. The CLI below is separate and can send actual assignments when explicitly enabled.
+
 ## Test the engine without credentials
 
 Run these commands from the repository root. The demos use temporary databases and simulated reports. They reopen the run between steps and never contact a model.
@@ -63,6 +73,6 @@ python -m paseo_engine @run history
 - The CLI returns the ticket on dispatch and the proof on submission. A digest checks the recorded text, not the truth of its claims or the contents of referenced files. Keep reports within 2,048 UTF-8 bytes. Each handoff includes the original brief and accepted **direct** predecessor reports.
 - `block` and `release` require a ticket and reason. `rework` requires a ticket, proof and reason. Releasing or requesting rework makes another attempt eligible. The next explicit dispatch generates a fresh ticket. Accepting a report never merges code, publishes media or grants external permissions.
 - A successful queued send is a delivery receipt. A busy, offline or mismatched destination stays ready. An ambiguous reply or process loss requires an operator to inspect the original destination and call `reconcile` with the ticket, reason and explicit outcome. Never mark a message undelivered without checking the destination. Reconciliation cannot run during live delivery. Keep the SQLite file and lock files on a local filesystem.
-- When all prerequisites are accepted, the next step becomes ready in the same transaction. Dispatch it separately. The standalone CLI uses one configured host per invocation. Multi-host discovery, automated replies and a UI are outside this release.
+- When all prerequisites are accepted, the next step becomes ready in the same transaction. Dispatch it separately. The standalone CLI uses one configured host per invocation. Live dashboard synchronization, automated replies and native composer integration remain separate deployment work.
 
 See the [verification notes](docs/verification.md) and [playlist upgrade guide](integrations/videoflow/README.md).
