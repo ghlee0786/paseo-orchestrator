@@ -1,0 +1,7 @@
+{
+  "id": "playlist-dashboard",
+  "name": "플리 대시보드",
+  "requirements": {
+    "paseo": ">=0.21.5"
+  }
+}

@@ -117,7 +117,8 @@ function flow(){
     $("steps").dataset.key=stepKey;
     $("steps").replaceChildren(...phases.map((p,i)=>{
       const e=el("li",["배정","전달","접수","착수","제출","인수"][i],o?.steps[p]?"hit":live&&i===count?"next":"");
-      e.title=o?.steps[p]?when(o.steps[p]):"미확인";return e;
+      const remote=o&&devices[o.role]==="gram"&&i>0&&i<5&&snapshot.book?.remote_events;
+      e.title=o?.steps[p]?when(o.steps[p])+(remote?" · 그램 시차 보정 추정값":""):"미확인";return e;
     }));
   }
   const proof=o?o.id+" · "+o.title+"\n"+(o.alert&&!["accepted","submitted","cancelled"].includes(o.state)?o.alert+"\n":"")+(o.evidence?"[근거 등록] ":"")+(o.summary||"아직 제출된 결과가 없습니다."):"진행도는 원장에서 확인된 단계 수입니다.";

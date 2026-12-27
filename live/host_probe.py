@@ -5,6 +5,7 @@ import re
 import sqlite3
 from contextlib import closing
 import sys
+import time
 from pathlib import Path
 
 
@@ -52,12 +53,16 @@ def run(request):
                                              "?mode=ro", uri=True, timeout=1)) as db:
                     # Short turns can take, start and submit between desktop syncs.
                     history = {}
-                    for oid, phase, at in db.execute("""select id,state,at from events
-                        where state in ('received','started','submitted')
-                        order by seq desc limit 400"""):
+                    for oid, phase, at in db.execute("""select id,
+                        case when state='transport' then 'sent' else state end, min(at)
+                        from events where (state in ('received','started','submitted')
+                         or (state='transport' and info='sent'))
+                        and id in (select id from events order by seq desc limit 900)
+                        group by 1,2"""):
                         if re.fullmatch(r"[a-z0-9][a-z0-9_-]{1,59}", oid):
                             history.setdefault(oid, {}).setdefault(phase, at)
                     info["worker_steps"] = history
+                    info["measured"] = time.time()
             except sqlite3.Error:
                 info["worker_steps"] = None
         return info

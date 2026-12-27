@@ -30,7 +30,7 @@ class LiveTests(unittest.TestCase):
             c.executescript("""
               create table orders(id text,dept text,state text,updated real,summary text,
                                   proof text,ticket text,alert text);
-              create table events(id text,state text,at real);
+              create table events(id text,state text,at real,info text);
               create table meta(key text,val real);
               insert into meta values('heartbeat',0);
             """)
@@ -138,12 +138,40 @@ class LiveTests(unittest.TestCase):
             t = dict(id="po-sample", dept="10", title="test", token="hidden-key")
             c.execute("insert into orders values ('po-sample','10','sent',2,'','',?,'')",
                       (json.dumps(t),))
-            c.execute("insert into events values ('po-sample','queued',1)")
+            c.execute("insert into events values ('po-sample','queued',1,'')")
         o = self.b.state()["book"]["orders"][0]
         self.assertEqual(set(o["steps"]), {"queued","received","started"})
         self.assertTrue(o["worker_submitted"])
         self.assertEqual(o["state"], "sent")
         self.assertNotIn("hidden-key",str(o))
+
+    def test_late_sync_does_not_shift_earlier_steps(self):
+        with closing(self.connect()) as c, c:
+            t = dict(id="timing", dept="02", title="test")
+            c.execute("insert into orders values ('timing','02','accepted',9,'done','ok',?,'')",
+                      (json.dumps(t),))
+            c.executemany("insert into events values ('timing',?,?,?)", [
+                ("queued",1,""), ("transport",1.5,"uncertain"), ("transport",2,"sent"),
+                ("received",3,"02"), ("started",4,""), ("submitted",5,""),
+                ("sent",6,""), ("received",7,"confirmed by receipt book"),
+                ("submitted",8,""), ("accepted",9,"")])
+        o = self.b.state()["book"]["orders"][0]
+        self.assertEqual(o["steps"],dict(queued=1,sent=2,received=3,started=4,submitted=5,accepted=9))
+
+    def test_gram_clock_offset_only_changes_display(self):
+        with closing(self.connect()) as c, c:
+            t = dict(id="po-sample", dept="10", title="test")
+            c.execute("insert into orders values ('po-sample','10','accepted',10,'ok','hash',?,'')",
+                      (json.dumps(t),))
+            c.executemany("insert into events values ('po-sample',?,?,'')",
+                          [("queued",4), ("sent",7), ("accepted",10)])
+        host = self.b.hosts["gram"]
+        host["measured"] = host["at"] - 3
+        host["worker_steps"]["po-sample"]["sent"] = 2
+        steps = self.b.state()["book"]["orders"][0]["steps"]
+        self.assertEqual(steps, dict(queued=4,sent=5,received=6,started=7,submitted=8,accepted=10))
+        with closing(self.connect()) as c:
+            self.assertEqual(c.execute("select at from events where state='sent'").fetchone()[0],7)
 
     def test_loopback_only(self):
         with Server(self.b) as server:

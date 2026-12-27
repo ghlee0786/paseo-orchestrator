@@ -33,9 +33,12 @@ def ledger(home):
             t = json.loads(r["ticket"])
             if t["id"] != r["id"] or t["dept"] != r["dept"] or r["dept"] not in SLOTS:
                 continue
-            steps = dict(c.execute("""select state, max(at) from events where id=? and state in
-                ('queued','sent','received','started','submitted','accepted') group by state""",
-                                   (r["id"],)))
+            # The watcher may record sent, received and submitted again after the
+            # real worker has finished. Use the first observed milestone per job.
+            steps = dict(c.execute("""select case when state='transport' then 'sent' else state end,
+                    min(at) from events where id=? and
+                    (state in ('queued','sent','received','started','submitted','accepted')
+                     or (state='transport' and info='sent')) group by 1""", (r["id"],)))
             orders.append(dict(id=r["id"], role=r["dept"], state=r["state"], updated=r["updated"],
                                title=t["title"][:120], summary=(r["summary"] or "")[:500],
                                evidence=bool(r["proof"]), alert=(r["alert"] or "")[:160], steps=steps))
@@ -134,12 +137,19 @@ class Bridge:
             book = ledger(self.home)
             gram = self.host("gram")
             history = gram.get("worker_steps") or {}
+            # Approximate only the displayed time. Do not modify either ledger.
+            skew = (gram["at"] - gram["measured"]) if gram.get("measured") else 0
+            book["gram_clock_delta"] = round(skew, 2)
             for order in book["orders"]:
                 if SIDEBY[order["role"]] == "gram":
                     evidence = history.get(order["id"], {})
-                    for step in ("received", "started"):
-                        if step in evidence:
-                            order["steps"][step] = evidence[step]
+                    for step in ("sent", "received", "started", "submitted"):
+                        if step not in evidence:
+                            continue
+                        # Only a verified desktop receipt can advance submission.
+                        if step == "submitted" and not order["evidence"]:
+                            continue
+                        order["steps"][step] = evidence[step] + skew
                     if order["state"] not in ("accepted", "submitted", "cancelled", "blocked"):
                         order["worker_submitted"] = "submitted" in evidence
             book["remote_events"] = gram["ok"] and gram.get("worker_steps") is not None
