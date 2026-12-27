@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import Mock
 from contextlib import closing
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from bridge import Bridge, format_message
 from playlist import SIDES
 from serve import Server
 from native import handle
+from host_probe import send_verified
 from integrations.videoflow.install import install_file
 
 
@@ -80,6 +82,64 @@ class LiveTests(unittest.TestCase):
         for n, task in result["tasks"].items():
             self.assertIn(f"assign {n} {task}", self.calls[0][1]["text"])
         self.assertEqual(self.b.state()["book"]["orders"], [])
+
+    def test_running_chief_priority_is_limited_to_assignments(self):
+        self.b.hosts["desk"]["panes"]["01"]["state"] = "running"
+        req = dict(self.req, mode="assign", departments=["02","03"])
+        first = self.b.send(req)
+        self.assertTrue(self.b.send(req)["duplicate"])
+        self.b.send(dict(self.req, id="b"*32))
+        self.b.send(dict(self.req, id="c"*32, mode="direct", confirm="10"))
+        self.assertEqual([(s, p["role"], p["assignment"]) for s, p in self.calls],
+                         [("desk","01",True), ("desk","01",False), ("gram","10",False)])
+        self.assertEqual(first["status"], "queued")
+        for role, task in first["tasks"].items():
+            self.assertEqual(self.calls[0][1]["text"].count(f"assign {role} {task} "), 1)
+
+    def test_transport_never_interrupts_or_steers_ordinary_messages(self):
+        for role, side, assign, behavior in [
+                ("01","desk",True,"steer"), ("01","desk",False,"queue"),
+                ("01","gram",True,"queue"), ("02","desk",True,"queue"),
+                ("10","gram",False,"queue"), ("01","desk","true","queue")]:
+            for status in ("sent","queued"):
+                with self.subTest(role=role, side=side, assign=assign, status=status):
+                    api = Mock()
+                    api.cli.return_value = dict(agentId="lead", status=status)
+                    actual = send_verified(api, {"agent":"lead"}, role,
+                                           dict(text="t", side=side, assignment=assign))
+                    api.cli.assert_called_once_with("send", "lead", "--behavior", behavior,
+                                                    "--no-wait", "t", timeout=45)
+                    self.assertEqual(actual, {"status":status})
+
+    def test_priority_delivery_uncertain_never_retries(self):
+        for reply in (None, TimeoutError(), {"agentId":"wrong","status":"sent"},
+                      {"agentId":"lead","status":"sent","accepted":False},
+                      {"agentId":"lead","status":"unknown"}):
+            api = Mock()
+            api.cli.side_effect = [reply]
+            self.assertEqual(send_verified(api, {"agent":"lead"}, "01",
+                                           dict(side="desk", text="t", assignment=True)),
+                             {"status":"uncertain"})
+            self.assertEqual(api.cli.call_count, 1)
+
+    def test_native_assignment_probes_only_required_hosts(self):
+        checks = []
+        def offline(side, op="list", **params):
+            if op == "list":
+                checks.append(side)
+                if side == "gram":
+                    raise TimeoutError()
+            return self.fake(side, op, **params)
+        self.b.transport = offline
+        req = dict(self.req, op="send", mode="assign", departments=["02","03"])
+        self.assertEqual(handle(req, self.b)["dest"], "01")
+        self.assertEqual(checks, ["desk"])
+        for roles in (["10"], ["02","10"]):
+            checks.clear()
+            with self.assertRaises(ValueError):
+                handle(dict(req, id="d"*32, departments=roles), self.b)
+            self.assertCountEqual(checks, ["desk","gram"])
+        self.assertEqual(len(self.calls), 1)
 
     def test_reject_invalid_routes(self):
         for roles in (["01"], ["14"], ["10","10"], [], ["10","xy"]):

@@ -22,6 +22,12 @@ def handle(req, bridge):
             sides = [SIDEBY[req["role"]]]
         elif req["mode"] == "chief":
             sides = ["desk"]
+        elif req["mode"] == "assign":
+            # An unavailable laptop must not stall a desktop-only request.
+            roles = req["departments"]
+            if not isinstance(roles, list) or not roles:
+                raise ValueError("departments")
+            sides = sorted({"desk", *(SIDEBY[n] for n in roles)})
     with ThreadPoolExecutor(max_workers=2) as workers:
         list(workers.map(bridge.refresh, sides))
     if op == "send":

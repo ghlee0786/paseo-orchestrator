@@ -66,12 +66,13 @@ def format_message(req):
     ids = {k: tag + "-" + k for k in roles}
     commands = "\n".join(f'paseo-pli.cmd assign {k} {v} "<담당별 업무>" --title "<업무 제목>"'
                          for k, v in ids.items())
-    msg = (prefix + "01 총괄에게 정식 업무 배정 요청. 기존 운영 규정과 승인 범위를 지키세요.\n"
-           "본인 PowerShell에서 아래 부서·ID를 그대로 사용해 한 건씩 배정하세요. "
-           "업무와 제목은 사용자 요청에서 작성하고 명령 인자로 안전하게 인용하세요. "
-           "이미 등록된 ID는 중복 배정하지 마세요. 부서별 결과를 원장에서 조회해 근거를 검증한 뒤 "
-           "해당 ID만 paseo-pli.cmd accept 로 인수하고 결과를 보고하세요. "
-           "막히면 그 이유를 알려주세요. 다른 업무를 변경하지 마세요.\n"
+    msg = (prefix + "01 총괄 신규 배정. 기존 작업은 취소하지 말고 다음 안전한 도구 호출에서 "
+           "새 배정부터 처리한 뒤 이전 작업도 이어가세요. 기존 승인·보류·편집 슬롯·선행 조건을 지키세요.\n"
+           "본인 PowerShell에서 아래 ID와 부서로 배정하세요. 사용자 요청에서 담당별 업무와 제목을 작성해 "
+           "안전하게 인용하고, 독립 건은 한 번의 도구 호출에서 각 명령을 실행해 종료 코드를 확인하세요. "
+           "기등록 ID는 반복하지 마세요. 기존 업무 종료나 전체 현황 보고를 기다리지 마세요. "
+           "결과가 오면 해당 ID의 증거를 확인하고 합당한 건만 paseo-pli.cmd accept 후 보고하세요. "
+           "막힌 건은 사유를 알리고 다른 업무를 변경하지 마세요.\n"
            + commands + "\n사용자 요청\n" + text)
     return "01", msg, ids
 
@@ -184,7 +185,8 @@ class Bridge:
             db.execute("insert into delivery values(?,?,?,?,?,?,?)",
                        (rid, digest, n, req["mode"], json.dumps(ids), time.time(), "uncertain"))
         try:
-            result = self.transport(SIDEBY[n], "send", role=n, target=dest, text=text)
+            result = self.transport(SIDEBY[n], "send", role=n, target=dest, text=text,
+                                    assignment=bool(ids))
             status = result["status"] if result["status"] in RESULTS else "uncertain"
         except Exception:
             status = "uncertain"

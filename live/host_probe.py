@@ -9,6 +9,23 @@ import time
 from pathlib import Path
 
 
+def send_verified(api, row, n, request):
+    # Only new orders to the designated chief may join the active turn. Never
+    # interrupt existing work or retry on an ambiguous delivery.
+    behavior = ("steer" if n == "01" and request.get("assignment") is True
+                and request["side"] == "desk" else "queue")
+    try:
+        response = api.cli("send", row["agent"], "--behavior", behavior, "--no-wait",
+                           request["text"], timeout=45)
+    except Exception:
+        return {"status": "uncertain"}
+    if (not isinstance(response, dict) or response.get("agentId") != row["agent"]
+            or response.get("error") or response.get("accepted", True) is not True):
+        return {"status": "uncertain"}
+    status = response.get("status")
+    return {"status": status if status in ("sent", "queued") else "uncertain"}
+
+
 def run(request):
     home = Path(os.environ["LOCALAPPDATA"]) / "Paseo-Connect" / "playlist"
     os.chdir(home)
@@ -78,14 +95,7 @@ def run(request):
         return {"status": "verified"}
     if request["op"] != "send":
         raise ValueError("unknown operation")
-    try:
-        response = api.cli("send", row["agent"], "--behavior", "queue", "--no-wait",
-                           request["text"], timeout=45)
-    except Exception:
-        return {"status": "uncertain"}
-    ok = (response.get("agentId") == row["agent"] and response.get("status") in ("sent", "queued")
-          and not response.get("error") and response.get("accepted", True) is True)
-    return {"status": response["status"] if ok else "uncertain"}
+    return send_verified(api, row, n, request)
 
 
 if __name__ == "__main__":
