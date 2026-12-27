@@ -73,12 +73,23 @@
         r.task = change[1];
         r.past = r.past.slice(1).concat(r.state);
       }
+    if (!playing && phase > 0) {
+      for (const p of ps)
+        if (p.state === "send") {
+          p.state = "wait";
+          p.task = "인계 중단 · 수신 확인 필요";
+          p.past[p.past.length - 1] = "wait";
+        }
+    }
     if (offline)
       for (const p of ps)
         if (p.host === 1) {
           p.state = "off";
           p.past = p.past.slice(1).concat("off");
           p.task = "마지막 기록 · " + p.task;
+        } else if (p.state === "send") {
+          p.state = "wait";
+          p.task = "수신 확인 대기";
         }
     return ps;
   }
@@ -108,10 +119,17 @@
       "</div>"
     );
   }
-  function paint() {
+  function paint(eventReceived = false) {
     const rows = people(),
       ph = data().phases[phase],
       old = q(".stats").querySelectorAll("b");
+    renderCycles(
+      q(".cycle-overview"),
+      data(),
+      rows,
+      status,
+      offline || !eventReceived,
+    );
     const counts = [
       ["등록 패널", rows.length],
       ["작업 중", rows.filter((p) => p.state === "run").length],
@@ -165,7 +183,11 @@
               prevSt =
                 prevRow.state === "off" ? "off" : prev[2] || prevRow.state;
             const transfer =
-              !offline && ph[4] && ph[4][0] === li && ph[4][1] === i - 1;
+              eventReceived &&
+              !offline &&
+              ph[4] &&
+              ph[4][0] === li &&
+              ph[4][1] === i - 1;
             markup +=
               '<div class="wire ' +
               (transfer
@@ -220,6 +242,10 @@
         '">' +
         id(ph[2]) +
         " 이동 ↗</button>";
+    if (!offline && !playing && ph[0] === "send") {
+      q(".note").innerHTML =
+        '<b class="hold">수신 확인 필요</b><span>연결이 복구됐습니다. 전송 결과가 확인될 때까지 새 인계를 보류합니다.</span>';
+    }
     q(".devices").innerHTML = hosts
       .map((h, k) => {
         const list = rows.filter((p) => p.host === k),
@@ -300,7 +326,7 @@
     const step = () => {
       phase++;
       if (phase === data().phases.length - 1) playing = false;
-      paint();
+      paint(true);
       if (playing) timer = setTimeout(step, 1750);
     };
     timer = setTimeout(step, 650);
@@ -422,7 +448,8 @@
   $("link").onclick = () => {
     stop();
     offline = !offline;
-    if (data().phases[phase][0] === "send") phase--;
+    // A connection loss cannot undo evidence already accepted in this attempt.
+    // Pending handoffs remain unconfirmed until replay is explicitly restarted.
     paint();
   };
   $("back").onclick = () => {
@@ -430,7 +457,6 @@
     pane = 0;
     $("chat").hidden = true;
     $("home").hidden = false;
-    paint();
     q('.member[data-open="' + id + '"]')?.focus({ preventScroll: true });
   };
   $("direct").onclick = () => {

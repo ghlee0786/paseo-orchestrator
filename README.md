@@ -8,6 +8,8 @@ Open [dashboard/index.html](dashboard/index.html) from a local checkout. Keep th
 
 ![VideoFlow desktop and laptop dashboard with sample data](docs/dashboard.png)
 
+The rings count accepted stages with equal weights, not elapsed time. Blue segments are accepted. A green sweep marks active work. A moving dot marks a stage transition. Permission waits and disconnected destinations stay still. The examples draw on the [Apache ECharts progress gauge](https://github.com/apache/echarts-examples/blob/gh-pages/public/examples/ts/gauge-progress.ts), [Grafana gauge](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/gauge/) and [React Flow edge animation](https://reactflow.dev/examples/edges/animating-edges) patterns. The implementation uses native SVG and CSS.
+
 [Preview the Pilot layout](docs/pilot.png) · [Scenario matrix](docs/scenarios.md) · [Dashboard plan in Korean](docs/paseo-orchestration-dashboard-plan.ko.md)
 
 These are offline interactive prototypes with synthetic fixtures. Text stays in that page until reload. No model receives it. The prototypes do not override the native Paseo composer or read production ledgers. The CLI below is separate and can send actual assignments when explicitly enabled.

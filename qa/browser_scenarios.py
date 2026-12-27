@@ -149,7 +149,7 @@ class Dashboard(unittest.TestCase):
         self.assertTrue(self.loc("#po-play").is_disabled())
         self.page.clock.run_for(650)
         self.assertEqual(self.values(), [13, 4, 5, 1, 0])
-        for sender, receiver in [(9, 11), (4, 6), (11, 12)]:
+        for sender, receiver in [(9, 11), (4, 6), (11, 12), (6, 8), (8, 2)]:
             self.page.clock.run_for(1750)
             self.assertEqual(self.loc(".wire.transfer").count(), 1)
             self.assertEqual(self.loc(".wire.transfer + .node").get_attribute("data-open"), str(receiver))
@@ -159,9 +159,66 @@ class Dashboard(unittest.TestCase):
             self.page.clock.run_for(1750)
             self.assertEqual(self.member(receiver).locator(".state.run").count(), 1)
             self.assertEqual(self.loc(".wire.transfer").count(), 0)
+        self.page.clock.run_for(1750)
+        self.assertIn("일곱 단계", self.loc(".note").inner_text())
         self.assertFalse(self.loc("#po-play").is_disabled())
         self.click("#po-play")
         self.assertEqual(self.values(), [13, 3, 5, 2, 0])
+
+    def dials(self):
+        return self.loc(".dial").evaluate_all("items=>items.map(e=>Number(e.getAttribute('aria-valuenow')))")
+
+    def test_12_dials_and_linked_panes(self):
+        self.assertEqual(self.dials(), [1, 4])
+        self.assertEqual(self.loc(".cycle-item .segment").count(), 14)
+        self.assertEqual(self.loc(".dial-face strong").all_text_contents(), ["14%", "57%"])
+        self.assertEqual(self.loc(".cycle-item[data-state=hold] .spark").count(), 0)
+        self.assertEqual(self.loc(".cycle-item[data-state=run] .spark").count(), 1)
+        for index, role in enumerate(["09", "04"]):
+            self.click(f'[data-track="{index}"]')
+            self.assertTrue(self.loc(".context h2").inner_text().startswith(role))
+            self.click("#po-back")
+        self.select("pilot")
+        self.assertEqual(self.dials(), [1])
+        self.assertEqual(self.loc(".segment").count(), 3)
+
+    def test_13_completion_does_not_double_count_reviewers(self):
+        self.freeze()
+        self.click("#po-play")
+        self.page.clock.run_for(650)
+        self.assertEqual(self.dials(), [1, 4])
+        for phase, counts in enumerate([[2,4],[2,4],[2,5],[2,5],[3,5],[3,5],[3,5],[3,5],[3,6],[3,6],[3,7]], 2):
+            self.page.clock.run_for(1750)
+            self.assertEqual(self.dials(), counts)
+            self.assertEqual(self.loc(".handoff-orb").count(), int(phase in (2,4,6,10)))
+        self.assertEqual(self.loc(".dial-face strong").last.inner_text(), "100%")
+        self.assertEqual(self.loc(".cycle-item").last.locator(".spark").count(), 0)
+        self.page.clock.run_for(4000)
+        self.assertEqual(self.dials(), [3,7])
+
+    def test_14_reconnect_retains_accepted_does_not_replay(self):
+        self.freeze()
+        self.click("#po-play")
+        self.page.clock.run_for(2400)
+        self.assertEqual(self.dials(), [2,4])
+        self.click("#po-link")
+        self.assertEqual(self.dials(), [2,4])
+        self.assertEqual(self.loc(".cycle-item").first.locator(".spark").count(), 0)
+        self.assertEqual(self.loc(".cycle-item").last.locator(".spark").count(), 1)
+        self.click("#po-link")
+        self.assertEqual(self.loc(".wire.transfer,.handoff-orb").count(), 0)
+        self.assertEqual(self.dials(), [2,4])
+        self.assertIn("수신 확인 필요", self.loc(".note").inner_text())
+
+    def test_15_pilot_review_stays_unaccepted(self):
+        self.freeze()
+        self.select("pilot")
+        self.click("#po-play")
+        self.page.clock.run_for(7000)
+        self.assertEqual(self.dials(), [2])
+        self.assertIn("67%", self.loc(".dial-face").inner_text())
+        self.assertEqual(self.loc(".cycle-item[data-state=check]").count(), 1)
+        self.assertEqual(self.loc(".dial .spark").count(), 0)
 
     def freeze(self):
         self.page.clock.install(time="2025-03-01T00:00:00Z")
@@ -264,7 +321,7 @@ def layout_test(width):
                 self.select(screen)
             def check():
                 self.assertLessEqual(self.page.evaluate("document.documentElement.scrollWidth"), width)
-                overflow = self.page.evaluate("""Array.from(document.querySelectorAll('button, .member, .task, .pp-detail, .context, .chat, .compose, .note, .area, .head, .bar, .device, .journal, .pp-main')).filter(x=>x.clientWidth>0&&x.scrollWidth>x.clientWidth+2).map(x=>x.className)""")
+                overflow = self.page.evaluate("""Array.from(document.querySelectorAll('button, .member, .task, .pp-detail, .context, .chat, .compose, .note, .area, .head, .bar, .device, .journal, .pp-main, .cycle-overview, .cycle-info, .cycle-item, .stage-strip')).filter(x=>x.clientWidth>0&&x.scrollWidth>x.clientWidth+2).map(x=>x.className)""")
                 self.assertFalse(overflow, (width, screen, overflow))
             check()
             if screen != "panes":

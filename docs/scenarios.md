@@ -10,8 +10,8 @@ The review covers three boundaries. Automated checks exercise local software, th
 | Paseo transport | 7/7 | Subprocess arguments, readiness and ambiguous replies using mocks |
 | Playlist adapter | 11/11 | Checkpoints, evidence, receipt handling and policy |
 | Operator CLI | 5/5 | Real CLI subprocess with a local substitute for the agent executable |
-| Browser | 36/36 | Offline dashboard and inspector under headless Chrome on Windows |
-| **Automated total** | **74/74** | One test method per count. No skipped tests. |
+| Browser | 40/40 | Offline dashboard and inspector under headless Chrome on Windows |
+| **Automated total** | **78/78** | One test method per count. No skipped tests. |
 | Additional native navigation | 13/13 | Existing Windows Paseo app, desktop 8 and laptop 5 |
 | Additional upgrade rehearsals | 2/2 | Existing desktop and laptop scripts copied into isolated directories |
 
@@ -40,11 +40,15 @@ The browser runner uses local files and fails on page errors, console errors and
 | 04. Disconnect | Disconnect Gram. All five remote panes become unknown, their animation stops, replay and direct delivery are disabled, and the local lead stays reachable. Reconnect to check counts. |
 | 05. Input | Block whitespace, IME composition, key code 229 and repeat. Verify Shift+Enter, double Enter, literal markup, one recipient and cleared history on page reload. |
 | 06. Confirmation | Check the actual named recipient, read-only preview and cancel. Preserve draft and restore default lead delivery. |
-| 07. Handoffs | Observe 09 to 11, 04 to 06 and 11 to 12. Assert one transfer indicator, correct sender, correct destination and journal entry, then recipient activity. Check replay resets the sample. |
+| 07. Handoffs | Observe 09 to 11, 04 to 06 11 to 12, 06 to 08 and 08 to 02. Assert one transfer indicator, correct sender, correct destination and journal entry, then recipient activity. Check replay resets the sample. |
 | 08. Interrupted delivery | Disconnect during transfer. Stop the moving marker, retain local work and avoid showing the recipient as started. |
 | 09. Switching | Swap harnesses during playback. Verify timer cancellation, new role count, Pilot transfer and review pending. |
 | 10. Accessibility | Check reduced motion, dark mode, accessible button labels, keyboard navigation and focus return. |
 | 11. Inspector | Visit all 13 role summaries, switch between events and dependencies, navigate the blocker chain from 09 to 11. |
+| 12. Circular overview | Verify 1/7 and 4/7, the correct current agent for each case, stopped motion on hold and a three-stage Pilot scale. |
+| 13. Distinct stages | Count the two video reviewers once, move the dial only on a new stage, stop at 7/7 and leave the parallel case in progress. |
+| 14. Delivery interruption | Keep accepted evidence across a laptop disconnect. Freeze the affected dial without stopping the independent local job. No phantom transfer on reconnect. |
+| 15. Review pending | A submitted Pilot review stays at 2/3 until accepted. No completion animation or inferred merge. |
 | 15 separate role tests | VideoFlow 01–13 and Pilot 01–02. Validate name, host, default recipient, one-time direct delivery for workers, confirmation, reset to lead and no duplicate copy. |
 | 10 separate viewport tests | 320, 360, 390, 590, 640, 641, 736, 810, 1024 and 1440 CSS pixels. Check both dashboards, both composer states, long Korean input and the pane inspector. |
 

@@ -171,6 +171,41 @@ const library = {
         12,
         { 12: ["run", "장면별 일본어 문구와 타이밍 작성"] },
       ],
+      [
+        "send",
+        "사전 점검을 마쳤습니다. 같은 검수 단계 안에서 출력본을 독립 검수로 넘깁니다.",
+        8,
+        { 6: ["done", "사전 점검 인수 완료"], 8: ["send", "출력본 수신 중"] },
+        [1, 1],
+      ],
+      [
+        "run",
+        "독립 검수 담당자가 최종본의 음향과 자막을 대조합니다.",
+        8,
+        { 8: ["run", "최종본 음향과 자막 대조"] },
+      ],
+      [
+        "send",
+        "독립 검수 결과를 인수했습니다. 원장관리로 보냅니다.",
+        2,
+        {
+          8: ["done", "독립 검수 결과 인수 완료"],
+          2: ["send", "검수 기록 수신 중"],
+        },
+        [1, 2],
+      ],
+      [
+        "run",
+        "원장관리에서 편집본과 검수 근거를 정리합니다.",
+        2,
+        { 2: ["run", "제작 결과와 인계 근거 대조"] },
+      ],
+      [
+        "done",
+        "제작 B의 일곱 단계를 모두 인수했습니다. 편성 A의 콘티 기획은 계속됩니다.",
+        2,
+        { 2: ["done", "제작 B 원장 인수 완료"] },
+      ],
     ],
   },
   pilot: {
@@ -253,3 +288,25 @@ library.video.updates = [
   ["send", "11 → 12", "원본 선정 결과 인계"],
   ["run", "12", "일본어 콘티 작성 시작"],
 ];
+
+library.video.updates.push(
+  ["send", "06 → 08", "독립 검수 인계"],
+  ["run", "08", "최종 출력본 검수 시작"],
+  ["send", "08 → 02", "검수 결과 인계"],
+  ["run", "02", "제작 원장 정리 시작"],
+  ["done", "02", "제작 B 전체 인수 완료"],
+);
+
+// Each track covers a slice of the same harness. A step can span several panes.
+// Node indices refer to steps, so the two reviews only count once.
+library.video.cycle = {
+  stages: ["의뢰", "조사", "선정", "콘티", "편집", "검수", "인계"],
+  tracks: [
+    { label: "A · 신규 편성", indices: [0, 1, 2, 3] },
+    { label: "B · 영상 제작", indices: [4, 5, 5, 6] },
+  ],
+};
+library.pilot.cycle = {
+  stages: ["범위 확인", "격리 작업", "변경 검증"],
+  tracks: [{ label: "개발 · 수정 건", indices: [0, 1, 2] }],
+};

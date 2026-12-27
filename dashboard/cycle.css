@@ -1,0 +1,197 @@
+#po-console .cycle-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
+  border-top: 1px solid var(--line);
+  background: var(--line);
+  gap: 1px;
+}
+#po-console .cycle-item {
+  background: var(--bg);
+  display: grid;
+  grid-template-columns: minmax(120px, 39%) 1fr;
+  align-items: center;
+  gap: clamp(8px, 1.2cqw, 18px);
+  padding: 15px;
+  min-width: 0;
+}
+#po-console .dial {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  max-width: 196px;
+  width: 100%;
+  margin: auto;
+  position: relative;
+}
+#po-console .dial svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+#po-console .dial-face {
+  position: absolute;
+  text-align: center;
+  display: grid;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+#po-console .dial-face strong {
+  font-size: clamp(25px, 3cqw, 38px);
+  line-height: 1.1;
+  letter-spacing: -0.06em;
+  font-weight: 670;
+}
+#po-console .dial-face small {
+  font-size: 0.55em;
+  margin-left: 2px;
+  font-weight: 550;
+}
+#po-console .dial-face span,
+#po-console .cycle-kicker {
+  font-size: 12px;
+  color: var(--grey);
+}
+#po-console .dial path {
+  fill: none;
+}
+#po-console .dial .segment {
+  stroke-width: 12;
+  stroke-linecap: butt;
+}
+#po-console .dial .is-done {
+  stroke: var(--blue);
+}
+#po-console .dial .is-current {
+  stroke: var(--tone);
+}
+#po-console .dial .is-next {
+  stroke: var(--line);
+}
+#po-console .dial .tick {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+#po-console .dial .pointer,
+#po-console .handoff-orb {
+  fill: var(--tone);
+}
+#po-console .dial .spark {
+  stroke: var(--bg);
+  opacity: 0.7;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 10 112;
+  animation: po-orbit-run 1.8s ease-in-out infinite;
+}
+#po-console .handoff-orb {
+  transform-origin: 90px 90px;
+  animation: po-orbit-send 1.45s ease-in-out both;
+}
+@keyframes po-orbit-run {
+  0% {
+    stroke-dashoffset: 10;
+    opacity: 0;
+  }
+  20%,
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+@keyframes po-orbit-send {
+  0% {
+    transform: rotate(var(--start));
+    opacity: 0;
+  }
+  18%,
+  86% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--end));
+    opacity: 0;
+  }
+}
+#po-console .cycle-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+#po-console .cycle-title strong {
+  font-size: 17px;
+  letter-spacing: -0.04em;
+}
+#po-console .stage-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 11px;
+  margin: 10px 0 11px;
+  color: var(--grey);
+}
+#po-console .stage-strip i {
+  font-style: normal;
+  opacity: 0.65;
+}
+#po-console .stage-strip .past-stage {
+  color: var(--blue);
+  font-weight: 550;
+}
+#po-console .stage-strip .now-stage {
+  color: var(--tone);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#po-console .cycle-info button {
+  padding: 4px 7px;
+  font-size: 11px;
+  background: var(--sub);
+}
+@container (max-width:780px) {
+  #po-console .cycle-item {
+    grid-template-columns: minmax(116px, 26%) 1fr;
+    padding: 10px 13px;
+  }
+  #po-console .dial {
+    max-width: 145px;
+  }
+  #po-console .dial-face strong {
+    font-size: 24px;
+  }
+  #po-console .dial-face span {
+    font-size: 10px;
+  }
+}
+@container (max-width:410px) {
+  #po-console .cycle-item {
+    grid-template-columns: 104px 1fr;
+    padding: 10px 8px;
+  }
+  #po-console .cycle-title strong {
+    font-size: 14px;
+  }
+  #po-console .dial-face strong {
+    font-size: 21px;
+  }
+  #po-console .dial-face span {
+    font-size: 9px;
+  }
+  #po-console .stage-strip {
+    font-size: 10px;
+    gap: 3px;
+    margin: 7px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #po-console .dial .spark,
+  #po-console .dial .handoff-orb {
+    display: none;
+  }
+}

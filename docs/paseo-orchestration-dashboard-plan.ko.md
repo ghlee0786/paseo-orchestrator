@@ -26,6 +26,12 @@ GitHub 별 수는 조사 시점에 표시된 근삿값이다. 직접 구현한 �
 | [Agent of Empires](https://github.com/agent-of-empires/agent-of-empires) · 약 5,500 | [웹 대시보드](https://github.com/agent-of-empires/agent-of-empires/blob/main/docs/guides/web/dashboard.md)의 세션별 실시간 상태, 선택한 세션으로 이동하는 방식을 참고했다. |
 | [Argo Workflows](https://github.com/argoproj/argo-workflows) · 약 17,200 | [DAG 의존 관계](https://argo-workflows.readthedocs.io/en/latest/walk-through/dag/)를 참고해 조사 대기 중에도 독립된 편집 건은 계속되는 두 줄의 흐름을 구성했다. |
 
+## 순환형 진행도
+
+[Apache ECharts의 진행 게이지](https://github.com/apache/echarts-examples/blob/gh-pages/public/examples/ts/gauge-progress.ts)와 [Grafana 게이지](https://grafana.com/docs/grafana/latest/visualizations/panels-visualizations/visualizations/gauge/)를 참고했다. VideoFlow는 일곱 단계, dev.pilot은 세 단계다. 각 원은 서로 다른 업무 한 건을 표시한다. 가운데 숫자는 인수를 끝낸 단계 수를 전체 단계 수로 나눈 비율이다. 시간이나 비용 기준 완성률은 아니다.
+
+파란 구간은 인수를 마친 단계다. 실행 중인 단계만 빛이 지나가며 다음 단계로 인계할 때 점이 이동한다. 사전 점검과 독립 검수는 같은 검수 단계 안에 있어 두 담당자 사이에서 전달할 때 연결선만 움직인다. 검토 대기, 연결 불명, 권한 대기는 진행으로 계산하지 않는다. 전체 인수 후에는 정지하고 명시적으로 재생을 선택해야 다시 시작한다.
+
 ## 움직임과 집계 원칙
 
 | 신호 | 움직임 | 중단 조건 |
